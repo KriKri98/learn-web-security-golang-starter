@@ -2,6 +2,7 @@ package api
 
 import (
 	"net/http"
+	"strings"
 
 	"github.com/bootdotdev/learn-web-security/internal/accounts"
 	"github.com/bootdotdev/learn-web-security/internal/auth/sessions"
@@ -95,6 +96,22 @@ func (handler *Handler) Products(responseWriter http.ResponseWriter, request *ht
 }
 
 func (handler *Handler) WarehouseOrders(responseWriter http.ResponseWriter, request *http.Request) {
+	apiKey := request.Header.Get("X-API-Key")
+	if apiKey == "" {
+		httpx.RespondWithError(responseWriter, 401, "no API Key")
+		return
+	}
+	key, valid, err := handler.apiStore.FindKey(request.Context(), apiKey)
+	if !valid {
+		httpx.RespondWithError(responseWriter, 401, "invalid API Key")
+		return
+	}
+
+	if !strings.Contains(key.Scope, "orders:read") {
+		httpx.RespondWithError(responseWriter, 403, "invalid scope")
+		return
+	}
+
 	orders, err := handler.orderStore.ListAll(request.Context())
 	if err != nil {
 		handler.internalError(responseWriter, request, err)
